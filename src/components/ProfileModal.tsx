@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, UserRound, Mail, Save, Check, Sparkles, MessageCircleHeart } from 'lucide-react';
+import { X, UserRound, Mail, Save, Check, Sparkles, MessageCircleHeart, Crown, ScrollText } from 'lucide-react';
 import { AppUser } from '../utils/authUtils';
 
 interface ProfileModalProps {
@@ -9,6 +9,10 @@ interface ProfileModalProps {
   onSave: (updates: { name: string; bio: string }) => void;
   /** Opens "Менің жауаптарым" — the daily-question answer history. */
   onOpenAnswers?: () => void;
+  /** Replays the one-off 100-day celebration whenever she wants. */
+  onOpenAnniversary?: () => void;
+  /** Opens «100 күн жылнамасы» — the timeline + passport. */
+  onOpenChronicle?: () => void;
 }
 
 export const ProfileModal: React.FC<ProfileModalProps> = ({
@@ -17,6 +21,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   user,
   onSave,
   onOpenAnswers,
+  onOpenAnniversary,
+  onOpenChronicle,
 }) => {
   const [name, setName] = useState(user.name);
   const [bio, setBio] = useState(user.bio || '');
@@ -119,6 +125,26 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             >
               <MessageCircleHeart className="w-4 h-4 text-[var(--accent-2)]" />
               <span>Менің жауаптарым</span>
+            </button>
+          )}
+
+          {onOpenAnniversary && (
+            <button
+              onClick={onOpenAnniversary}
+              className="w-full flex items-center justify-center gap-2 rounded-2xl border border-[#F0C75E]/30 bg-[#F0C75E]/10 px-4 py-3 text-sm font-semibold text-[#F0C75E] transition hover:bg-[#F0C75E]/20 min-h-[44px]"
+            >
+              <Crown className="w-4 h-4" />
+              <span>100 күн экранын қайта көру</span>
+            </button>
+          )}
+
+          {onOpenChronicle && (
+            <button
+              onClick={onOpenChronicle}
+              className="w-full flex items-center justify-center gap-2 rounded-2xl border border-[#F0C75E]/30 bg-[#F0C75E]/10 px-4 py-3 text-sm font-semibold text-[#F0C75E] transition hover:bg-[#F0C75E]/20 min-h-[44px]"
+            >
+              <ScrollText className="w-4 h-4" />
+              <span>100 күн жылнамасы</span>
             </button>
           )}
 

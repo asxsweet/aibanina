@@ -3,7 +3,7 @@ import {
   X, ShieldCheck, BarChart3, BookOpen, Gamepad2, Loader2, Save, RotateCcw,
   Image as ImageIcon, Heart, Video as VideoIcon, Link2, Check, Users, Flame,
   CalendarCheck, AlertCircle, User, Clock, Volume2, RefreshCw, XCircle, CheckCircle2, HelpCircle,
-  Send, Eye, LogOut, Sparkles, Mail, BookHeart, Music, Upload, Gift, MessageCircleHeart, Swords,
+  Send, Eye, LogOut, Sparkles, Mail, BookHeart, Music, Upload, Gift, MessageCircleHeart, Swords, Crown,
 } from 'lucide-react';
 import { DAILY_MESSAGES } from '../data/constants';
 import { AdminExtras } from './AdminExtras';
@@ -17,8 +17,10 @@ import {
   fetchStoryStages, updateStoryStage, fetchStoryStatus, updateStoryStatus, readAudioFile,
 } from '../utils/storyUtils';
 import { resizeImage } from '../utils/photoUtils';
-import { DailyReply, DateInvite, DatePlanOption, StoryStage, StoryStatus } from '../types';
+import { DailyReply, DateInvite, DatePlanOption, StoryStage, StoryStatus, UserProgress } from '../types';
 import { getCurrentUser } from '../utils/authUtils';
+import { getDefaultProgress } from '../utils/constellationUtils';
+import { getAlmatyToday } from '../utils/anniversaryDates';
 import {
   fetchDuelSetting, saveDuelSetting, clearDuelSetting, DuelPairSetting,
 } from '../utils/featureApi';
@@ -51,6 +53,11 @@ interface AdminPanelProps {
    *  onPreview so the admin can see (and test) the real partner UI. */
   mode?: 'modal' | 'page';
   onPreview?: () => void;
+  /** Opens the special day-100 daily letter (envelope animation) exactly as
+   *  the partner sees it, without touching progress or the "seen" flag. */
+  onPreviewDay100?: () => void;
+  /** Replays the one-off 100-day celebration screen in partner view. */
+  onPreviewAnniversary?: () => void;
   onLogout?: () => void;
 }
 
@@ -75,8 +82,10 @@ function formatDateTimeKk(timestamp: number): string {
   return `${d.getDate()} ${KK_MONTHS[d.getMonth()]}, ${hh}:${mm}`;
 }
 
-export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose, mode = 'modal', onPreview, onLogout }) => {
-  const [activeTab, setActiveTab] = useState<'stats' | 'content' | 'schedule' | 'partner' | 'audio' | 'invite' | 'checkup' | 'gallery' | 'extras' | 'story' | 'bonus' | 'qanswers'>('stats');
+export const AdminPanel: React.FC<AdminPanelProps> = ({
+  isOpen, onClose, mode = 'modal', onPreview, onPreviewDay100, onPreviewAnniversary, onLogout,
+}) => {
+  const [activeTab, setActiveTab] = useState<'stats' | 'content' | 'schedule' | 'partner' | 'audio' | 'invite' | 'checkup' | 'gallery' | 'extras' | 'story' | 'bonus' | 'qanswers' | 'day100'>('stats');
 
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [statsLoading, setStatsLoading] = useState(false);
@@ -735,6 +744,23 @@ const [partnerQuestionAnswers, setPartnerQuestionAnswers] = useState<AdminAnswer
     setSelectedUserId(partnerCandidates[0].userId);
   }, [partnerCandidates, selectedUserId]);
 
+  // «Қос капсула»: 100/200-күн даталары серіктестің күндерінен есептеледі
+  // (dayLogs ішіндегі күндер → playedDates, әйтпесе lastPlayedDate - daysPlayed).
+  const partnerProgressForCapsule = useMemo<UserProgress>(() => {
+    const snap = partnerCandidates.find((u) => u.userId === selectedUserId) || partnerCandidates[0];
+    if (!snap) return getDefaultProgress();
+    const playedDates = Array.from(
+      new Set(dayLogs.filter((l) => l.userId === snap.userId).map((l) => getAlmatyToday(new Date(l.completedAt))))
+    ).sort();
+    return {
+      ...getDefaultProgress(),
+      lastPlayedDate: snap.lastPlayedDate,
+      daysPlayed: snap.daysPlayed,
+      streak: snap.streak,
+      playedDates,
+    };
+  }, [partnerCandidates, selectedUserId, dayLogs]);
+
   const selectedPartner = useMemo(
     () => partnerCandidates.find((u) => u.userId === selectedUserId) || null,
     [partnerCandidates, selectedUserId]
@@ -1175,9 +1201,69 @@ const [partnerQuestionAnswers, setPartnerQuestionAnswers] = useState<AdminAnswer
             <Heart className="w-3.5 h-3.5" />
             Свидание
           </button>
+          <button
+            onClick={() => setActiveTab('day100')}
+            className={`flex-shrink-0 px-3 py-1.5 rounded-xl font-medium transition flex items-center justify-center gap-1 whitespace-nowrap ${
+              activeTab === 'day100' ? 'btn-gold font-bold shadow-sm' : 'text-[var(--text-muted)]'
+            }`}
+          >
+            <Crown className="w-3.5 h-3.5" />
+            100 күн
+          </button>
         </div>
 
         <div className="flex-1 overflow-y-auto">
+          {activeTab === 'day100' && (
+            <div className="space-y-3">
+              <div className="p-3.5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)]">
+                <div className="flex items-center gap-2 mb-1.5 text-[var(--accent)]">
+                  <Crown className="w-4 h-4" />
+                  <span className="text-sm font-semibold">100-күн тексерісі</span>
+                </div>
+                <p className="text-[11px] text-[var(--text-muted)] leading-relaxed mb-3">
+                  Арнайы 100-күн хаты мен мерейтой экранын серіктес көретін дәл қалпында ашып
+                  тексересіз. Бұл прогресті өзгертпейді және «көрілді» белгісін қоймайды.
+                </p>
+                <div className="grid gap-2">
+                  <button
+                    type="button"
+                    onClick={onPreviewDay100}
+                    disabled={!onPreviewDay100}
+                    className="w-full flex items-center justify-center gap-2 rounded-2xl border border-[#F0C75E]/40 bg-[#F0C75E]/10 px-4 py-3 text-sm font-semibold text-[#F0C75E] transition hover:bg-[#F0C75E]/20 disabled:opacity-40 min-h-[44px]"
+                  >
+                    <Mail className="w-4 h-4" />
+                    100-күн хатын ашу
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onPreviewAnniversary}
+                    disabled={!onPreviewAnniversary}
+                    className="w-full flex items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-3 text-sm font-semibold text-[var(--text-secondary)] transition hover:bg-[var(--bg-soft)] disabled:opacity-40 min-h-[44px]"
+                  >
+                    <Sparkles className="w-4 h-4 text-[var(--accent)]" />
+                    100-күн экранын ашу
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)]">
+                <div className="text-[10px] uppercase tracking-wide font-semibold text-[var(--accent)] mb-2">
+                  Не тексеру керек
+                </div>
+                <ul className="list-disc pl-4 space-y-1 text-[11px] text-[var(--text-muted)] leading-relaxed">
+                  <li>Конверт ашылып, «Жаным, 100 күн өтті…» деген хат шығады.</li>
+                  <li>Хаттың атауы, мәтіні және «Оқу» батырмасы дұрыс көрінеді.</li>
+                  <li>Хат жабылған соң прогресс пен жұлдыз саны өзгермейді.</li>
+                  <li>Бұл анимация тек 100-күні шығады, басқа күндерде қайталанбайды.</li>
+                </ul>
+              </div>
+
+              <p className="text-[10px] text-[var(--text-faint)] text-center leading-relaxed">
+                Тексеруден кейін оң жақтағы «Дашбордқа оралу» батырмасымен әкімші панеліне қайтасыз.
+              </p>
+            </div>
+          )}
+
           {activeTab === 'stats' && (
             <div className="space-y-3">
               {statsLoading ? (
@@ -2316,7 +2402,14 @@ const [partnerQuestionAnswers, setPartnerQuestionAnswers] = useState<AdminAnswer
                   currentUserName={getCurrentUser()?.name || 'Admin'}
                 />
               ) : (
-                <TimeCapsuleModal isOpen embedded onClose={() => {}} isAdmin />
+                <TimeCapsuleModal
+                  isOpen
+                  embedded
+                  onClose={() => {}}
+                  isAdmin
+                  user={getCurrentUser()}
+                  progress={partnerProgressForCapsule}
+                />
               )}
             </div>
           )}

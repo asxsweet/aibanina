@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Mail, Lock, Plus, Trash2, Loader2 } from 'lucide-react';
-import { TimeCapsule } from '../types';
+import { TimeCapsule, UserProgress } from '../types';
+import type { AppUser } from '../utils/authUtils';
+import { DoubleCapsuleCards } from './DoubleCapsuleCards';
 import { fetchCapsules, createCapsule, deleteCapsule } from '../utils/extrasUtils';
 import { getTodayDateString } from '../utils/constellationUtils';
 
@@ -10,11 +12,14 @@ interface TimeCapsuleModalProps {
   onClose: () => void;
   isAdmin: boolean;
   embedded?: boolean;
+  /** «Қос капсула» карталары үшін (болмаса карталар көрсетілмейді). */
+  user?: AppUser | null;
+  progress?: UserProgress;
 }
 
 // Letters locked until a future date — the admin writes one now and it only
 // becomes openable once its unlock date arrives, like a real time capsule.
-export const TimeCapsuleModal: React.FC<TimeCapsuleModalProps> = ({ isOpen, onClose, isAdmin, embedded = false }) => {
+export const TimeCapsuleModal: React.FC<TimeCapsuleModalProps> = ({ isOpen, onClose, isAdmin, embedded = false, user = null, progress }) => {
   const [capsules, setCapsules] = useState<TimeCapsule[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +44,9 @@ export const TimeCapsuleModal: React.FC<TimeCapsuleModalProps> = ({ isOpen, onCl
   if (!isOpen) return null;
 
   const today = getTodayDateString();
+  // 100/200-күн хаттары жоғарыдағы арнайы карталарда — тізімде қайталанбайды.
+  // Ескі капсулалар (kind жоқ) бұрынғыдай көрінеді.
+  const listCapsules = capsules.filter((c) => !c.kind);
 
   const handleCreate = async () => {
     if (!formTitle.trim() || !formText.trim() || !formDate) return;
@@ -81,6 +89,13 @@ export const TimeCapsuleModal: React.FC<TimeCapsuleModalProps> = ({ isOpen, onCl
         </button>
       )}
 
+      {/* «Қос капсула»: ең үстінде, әрқашан қайта оқу/жазу үшін */}
+      {progress && (
+        <div className="-mx-2 mb-5 rounded-[28px] bg-[#0C0A07] p-3">
+          <DoubleCapsuleCards user={user} progress={progress} allowAdminCompose={isAdmin} />
+        </div>
+      )}
+
       <div className="flex items-center gap-2 mb-1 text-[var(--accent)]">
         <Mail className="w-5 h-5" />
         <h2 className="font-serif text-xl italic">Уақыт капсулалары</h2>
@@ -97,12 +112,12 @@ export const TimeCapsuleModal: React.FC<TimeCapsuleModalProps> = ({ isOpen, onCl
 
       {error && <p className="text-xs text-rose-500 mb-3">{error}</p>}
 
-      {!loading && capsules.length === 0 && !error && (
+      {!loading && listCapsules.length === 0 && !error && (
         <p className="text-xs text-[var(--text-faint)] italic py-4 text-center">Әзірге хаттар жоқ.</p>
       )}
 
       <div className="flex flex-col gap-2.5 mb-4">
-        {capsules.map((c) => {
+        {listCapsules.map((c) => {
           const isUnlocked = c.unlockDate <= today;
           const isRevealed = isUnlocked && openedId === c.id;
           return (

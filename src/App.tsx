@@ -64,6 +64,9 @@ import { AuthScreen } from './components/AuthScreen';
 import { TimeCapsuleModal } from './components/TimeCapsuleModal';
 import { DreamsModal } from './components/DreamsModal';
 import { MilestoneModal } from './components/MilestoneModal';
+import { Anniversary100Modal } from './components/Anniversary100Modal';
+import { Day100LetterModal } from './components/Day100LetterModal';
+import { Chronicle100Modal } from './components/Chronicle100Modal';
 import { NextRewardCountdown } from './components/NextRewardCountdown';
 import { DateInviteSection } from './components/DateInviteSection';
 import { OurStorySection } from './components/OurStorySection';
@@ -93,6 +96,14 @@ import { Heart, Sparkles, BookOpen, X, LayoutDashboard } from 'lucide-react';
 // pending invite, not one she's already opened the tab for.
 const SEEN_INVITE_KEY = 'nashe_sozvezdie_seen_invite_id';
 
+// Per-account flag: the 100-day celebration pops up once, then stays available
+// from the profile via «100 күн экранын қайта көру».
+const ANNIVERSARY_100_KEY_PREFIX = 'nashe_sozvezdie_anniversary_100_';
+
+// Per-account flag: the special day-100 daily letter (opened with the envelope
+// animation from the reference video) is auto-shown once, after the game.
+const DAY100_LETTER_KEY_PREFIX = 'nashe_sozvezdie_day100_letter_';
+
 // Shown on the sign-in screen the first time she opens the updated site: accounts
 // now live on the server, so the old browser-only login no longer counts.
 
@@ -117,6 +128,18 @@ export default function App() {
   const [isCapsulesOpen, setIsCapsulesOpen] = useState<boolean>(false);
   const [isDreamsOpen, setIsDreamsOpen] = useState<boolean>(false);
   const [activeMilestone, setActiveMilestone] = useState<MilestoneBonus | null>(null);
+  const [isAnniversaryOpen, setIsAnniversaryOpen] = useState<boolean>(false);
+  // Day-100 daily letter: queued right after the game, then opened once the
+  // anniversary screen is closed. Only this one day uses the envelope animation.
+  const [day100Letter, setDay100Letter] = useState<DailyMessage | null>(null);
+  const [isDay100LetterReady, setIsDay100LetterReady] = useState<boolean>(false);
+  // True while the admin is previewing the day-100 letter from the dashboard.
+  // Prevents the preview from consuming the real "already seen" flag.
+  const [isDay100Preview, setIsDay100Preview] = useState<boolean>(false);
+  const [isChronicleOpen, setIsChronicleOpen] = useState<boolean>(false);
+  // true — экран 100-күні өзі ашылды (ойыннан кейін): капсула бөлігіне автоматты өтеді
+  const [isAnniversaryAuto, setIsAnniversaryAuto] = useState<boolean>(false);
+  const anniversaryShownRef = useRef(false);
   const [isInitialized, setIsInitialized] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<AppTab>('all');
   const [streakBrokenNotice, setStreakBrokenNotice] = useState<boolean>(false);
@@ -310,6 +333,25 @@ export default function App() {
     }
   }, [progress.streak, progress.seenMilestones, isInitialized, activeMilestone]);
 
+  // One-off 100-day celebration. Fires as soon as the account reaches day 100
+  // (by days played or streak) — including on a device that is opening the
+  // site after the fact. localStorage remembers it per account; the same
+  // screen can be replayed from the profile at any time.
+  useEffect(() => {
+    if (!isInitialized || !user || isAnniversaryOpen || anniversaryShownRef.current) return;
+    if ((progress.daysPlayed || 0) < 100 && (progress.streak || 0) < 100) return;
+    anniversaryShownRef.current = true;
+    const key = `${ANNIVERSARY_100_KEY_PREFIX}${user.id}`;
+    try {
+      if (localStorage.getItem(key) === '1') return;
+      localStorage.setItem(key, '1');
+    } catch {
+      // no localStorage — the ref above still keeps it to once per session
+    }
+    setIsAnniversaryAuto(true);
+    setIsAnniversaryOpen(true);
+  }, [isInitialized, user, progress.daysPlayed, progress.streak, isAnniversaryOpen]);
+
   // The message (with the admin's edits applied) for any day number.
   const getMessageForDay = useCallback(
     (dayNumber: number): DailyMessage => {
@@ -439,16 +481,106 @@ export default function App() {
     [getContentForDay]
   );
 
+  // Queues the special day-100 letter once per account. Returns true when it
+  // was queued, so the regular reward card is not opened on top of it.
+  const queueDay100LetterIfDue = useCallback((): boolean => {
+    if (!user) return false;
+    const seenKey = `${DAY100_LETTER_KEY_PREFIX}${user.id}`;
+    try {
+      if (localStorage.getItem(seenKey) === '1') return false;
+    } catch {
+      // no localStorage — the session still shows it once
+    }
+    // Day 100 is reached when the counter is 99 before the game (99 + 1 = 100).
+    // Accounts already past the milestone (e.g. the test account at 100) also
+    // get the special letter once, when they next claim/replay a day.
+    if (progress.daysPlayed < 99) return false;
+
+    const letter = getMessageForDay(100);
+    setActiveMessage(null);
+    setActiveQuestion(null);
+    setIsTodayWinModal(false);
+    setDay100Letter({ ...letter, id: 100, dayNumber: 100 });
+    // The regular "played today" auto-open must not replace it.
+    autoShownDateRef.current = todayStr;
+    return true;
+  }, [user, progress.daysPlayed, getMessageForDay, todayStr]);
+
+  // Admin-only verification: open the special day-100 letter in partner view.
+  // This bypasses the progress/seen checks and never writes the "seen" flag,
+  // so the real milestone still plays for the partner exactly once.
+  const openDay100Preview = useCallback(() => {
+    const letter = getMessageForDay(100);
+    setActiveMessage(null);
+    setActiveQuestion(null);
+    setIsTodayWinModal(false);
+    setIsAnniversaryOpen(false);
+    setIsDay100Preview(true);
+    setPreviewMode(true);
+    autoShownDateRef.current = todayStr;
+    setDay100Letter({ ...letter, id: 100, dayNumber: 100 });
+  }, [getMessageForDay, todayStr]);
+
+  // Admin-only verification: replay the 100-day celebration screen. Marking
+  // the ref as shown stops it from immediately auto-reopening after close.
+  const openAnniversaryPreview = useCallback(() => {
+    anniversaryShownRef.current = true;
+    setActiveMessage(null);
+    setActiveQuestion(null);
+    setIsTodayWinModal(false);
+    setDay100Letter(null);
+    setIsDay100Preview(false);
+    setIsAnniversaryAuto(false);
+    setIsAnniversaryOpen(true);
+    setPreviewMode(true);
+  }, []);
+
+  // Give the anniversary screen the first paint: if it is about to auto-open
+  // after the same game win, wait until it is closed before showing the letter.
+  // The short delay also prevents a one-frame flash on top of that screen.
+  useEffect(() => {
+    if (!day100Letter) {
+      setIsDay100LetterReady(false);
+      return;
+    }
+    if (isAnniversaryOpen) {
+      setIsDay100LetterReady(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setIsDay100LetterReady(true), 80);
+    return () => window.clearTimeout(timer);
+  }, [day100Letter, isAnniversaryOpen]);
+
+  // Mark the special day-100 letter as seen only once it actually opens
+  // (i.e. the anniversary screen is out of the way).
+  useEffect(() => {
+    // A dashboard preview must not consume the real one-time milestone.
+    if (isDay100Preview) return;
+    if (!isDay100LetterReady || !day100Letter || !user) return;
+    try {
+      localStorage.setItem(`${DAY100_LETTER_KEY_PREFIX}${user.id}`, '1');
+    } catch {
+      // no localStorage — still shown once per session
+    }
+  }, [isDay100LetterReady, day100Letter, user, isDay100Preview]);
+
   useEffect(() => {
     if (!user || !isInitialized || !playedToday) return;
+    // The special day-100 letter replaces the regular reward card.
+    if (day100Letter) return;
     // Only auto-open the reward once per day. Without this guard, closing
     // the modal (which sets activeMessage to null) re-triggered this effect
     // and immediately reopened the same card, making it impossible to close.
     if (autoShownDateRef.current === todayStr) return;
 
     autoShownDateRef.current = todayStr;
+    // If the page was reloaded after day 100 was claimed but before the
+    // special letter appeared, catch up with the envelope version instead
+    // of the regular card. `daysPlayed >= 100` means day 100 is already
+    // claimed, so this can never fire before the milestone day.
+    if (progress.daysPlayed >= 100 && queueDay100LetterIfDue()) return;
     showRewardContent(Math.max(1, progress.daysPlayed));
-  }, [user, isInitialized, playedToday, progress.daysPlayed, todayStr, showRewardContent]);
+  }, [user, isInitialized, playedToday, progress.daysPlayed, todayStr, showRewardContent, day100Letter, queueDay100LetterIfDue]);
 
   // The home "answer today's question" card: only meaningful when today's
   // content type is a question AND the day has been claimed (the star and
@@ -599,18 +731,24 @@ export default function App() {
               ? `+${award.earned} ✨ жұлдыз тозаңы`
               : 'Бүгінгі бонус тозаңы таусылды ✨ — ертең тағы бар!'
           );
+          // The special day-100 letter is still due if it was never shown
+          // (e.g. the page was closed before the anniversary screen ended).
+          queueDay100LetterIfDue();
         }
       } else {
         lines.push(`+${DAILY_STAR_STARDUST} ✨ жұлдыз тозаңы`);
         updateProgress();
-        // Star + stardust are already granted; the day's ONE content item
-        // (letter OR question) opens now — the answer is never mandatory.
-        showRewardContent(progress.daysPlayed + 1);
+        // Star + stardust are already granted; on day 100 the special letter
+        // (envelope animation) replaces the regular reward card. On all other
+        // days the day's ONE content item opens now.
+        if (!queueDay100LetterIfDue()) {
+          showRewardContent(progress.daysPlayed + 1);
+        }
       }
 
       if (lines.length > 0) setResultLines(lines);
     },
-    [hasRewardToday, progress, difficulty, todayStr, showRewardContent, updateProgress]
+    [hasRewardToday, progress, difficulty, todayStr, showRewardContent, updateProgress, queueDay100LetterIfDue]
   );
 
   // Daily-task reward (once per day, GameHub guards it) → stardust counter.
@@ -759,6 +897,7 @@ export default function App() {
     setSpecialItems([]);
     setActiveMessage(null);
     setActiveQuestion(null);
+    setDay100Letter(null);
     setIsSettingsOpen(false);
   };
 
@@ -818,6 +957,8 @@ export default function App() {
           isOpen
           mode="page"
           onPreview={() => setPreviewMode(true)}
+          onPreviewDay100={openDay100Preview}
+          onPreviewAnniversary={openAnniversaryPreview}
           onLogout={handleLogout}
         />
       </div>
@@ -1002,6 +1143,7 @@ export default function App() {
               onOpenCapsules={() => setIsCapsulesOpen(true)}
               onOpenDreams={() => setIsDreamsOpen(true)}
               onOpenIdeas={() => setIsIdeasOpen(true)}
+              onOpenChronicle={() => setIsChronicleOpen(true)}
             />
 
             <GalaxyTeaser daysPlayed={progress.daysPlayed} onOpenAll={() => setActiveTab('map')} />
@@ -1075,6 +1217,18 @@ export default function App() {
         }
       />
 
+      {/* Day-100 daily letter — the only day that opens with the envelope
+          animation from the reference video. Deferred until the anniversary
+          screen has been closed. */}
+      <Day100LetterModal
+        isOpen={isDay100LetterReady}
+        message={day100Letter}
+        onClose={() => {
+          setDay100Letter(null);
+          setIsDay100Preview(false);
+        }}
+      />
+
       {/* Today's "men turaly suraq" — opens instead of the letter on question days.
           Never shown together with the letter modal: one content per day. */}
       {activeQuestion && activeMessage === null && (
@@ -1115,6 +1269,15 @@ export default function App() {
           setIsProfileOpen(false);
           setIsMyAnswersOpen(true);
         }}
+        onOpenAnniversary={() => {
+          setIsProfileOpen(false);
+          setIsAnniversaryAuto(false);
+          setIsAnniversaryOpen(true);
+        }}
+        onOpenChronicle={() => {
+          setIsProfileOpen(false);
+          setIsChronicleOpen(true);
+        }}
       />
 
       {/* Preview mode: the admin is intentionally looking at the regular
@@ -1135,6 +1298,8 @@ export default function App() {
         isOpen={isCapsulesOpen}
         onClose={() => setIsCapsulesOpen(false)}
         isAdmin={user.role === 'admin' && !previewMode}
+        user={user}
+        progress={progress}
       />
 
       {/* Shared dreams / plans checklist */}
@@ -1149,6 +1314,26 @@ export default function App() {
         milestone={activeMilestone}
         onClose={() => setActiveMilestone(null)}
         onApplyTheme={handleSetTheme}
+      />
+
+      {/* One-off 100-day screen — 100 stars, personal note, saveable card */}
+      <Anniversary100Modal
+        autoFlow={isAnniversaryAuto}
+        isOpen={isAnniversaryOpen}
+        onClose={() => setIsAnniversaryOpen(false)}
+        onOpenProfile={() => setIsProfileOpen(true)}
+        user={user}
+        progress={progress}
+      />
+
+      {/* 100 күн жылнамасы + паспорт (хаттар, жауаптар, рекордтар, фото) */}
+      <Chronicle100Modal
+        isOpen={isChronicleOpen}
+        onClose={() => setIsChronicleOpen(false)}
+        progress={progress}
+        userId={user?.id ?? null}
+        getMessageForDay={getMessageForDay}
+        getContentForDay={getContentForDay}
       />
 
       {/* Streak calendar */}

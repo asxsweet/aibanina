@@ -86,6 +86,9 @@ export interface UserProgress {
   progressVersion?: number; // 2 = streak/theme ladder v2 (see migrateProgress)
   savedAt?: number; // ms timestamp of the last save — used to pick the fresher copy across devices
   adminEditedAt?: number; // set by admin edits/resets; a device with an older value adopts the server copy
+  // Қос капсула: бір рет есептелген 100/200-күн даталары (YYYY-MM-DD), optional
+  anniversary100Date?: string;
+  futureLetter200Date?: string;
 }
 
 // A short two-way reply the partner can leave on a given day's star —
@@ -106,6 +109,11 @@ export interface TimeCapsule {
   text: string;
   unlockDate: string; // YYYY-MM-DD
   createdAt: number; // timestamp (ms)
+  // «Қос капсула» (100/200-күн) — optional, ескі капсулалар (kind жоқ) бұрынғыдай
+  kind?: 'admin100' | 'self200';
+  ownerId?: string; // пайдаланушы id/email
+  unlockDay?: number; // 100 немесе 200
+  createdFor?: string; // YYYY-MM-DD — санақтың бастапқы күні
 }
 
 // One entry in the shared "dreams / plans to do together" checklist.

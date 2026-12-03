@@ -588,7 +588,14 @@ interface ITimeCapsule {
   text: string;
   unlockDate: string; // YYYY-MM-DD
   createdAt: number;
+  // «Қос капсула» (100/200-күн) өрістері — барлығы optional, ескі жазулар бұзылмайды
+  kind?: 'admin100' | 'self200';
+  ownerId?: string; // self200: хат иесі; admin100: автор (әкімші)
+  unlockDay?: number; // 100 немесе 200 (0 — жай капсула)
+  createdFor?: string; // YYYY-MM-DD — санақтың бастапқы күні
 }
+
+const CAPSULE_KINDS = ['admin100', 'self200'] as const;
 
 const TimeCapsuleSchema = new mongoose.Schema<ITimeCapsule>({
   id: { type: String, required: true, unique: true },
@@ -596,6 +603,10 @@ const TimeCapsuleSchema = new mongoose.Schema<ITimeCapsule>({
   text: { type: String, required: true },
   unlockDate: { type: String, required: true },
   createdAt: { type: Number, default: () => Date.now() },
+  kind: { type: String, enum: [...CAPSULE_KINDS] },
+  ownerId: { type: String, default: '' },
+  unlockDay: { type: Number, default: 0 },
+  createdFor: { type: String, default: '' },
 });
 
 const TimeCapsuleModel =
@@ -611,8 +622,14 @@ app.get('/api/capsules', async (req, res) => {
     const capsules = await TimeCapsuleModel.find({}).sort({ unlockDate: 1 }).lean();
     // Locked letters must stay secret: the partner's browser only gets the
     // unlock date, never the title/text, until that day has come.
-    if (req.auth?.role === 'admin') return res.json({ capsules });
     const today = getDateStringInTimezone();
+    // Әкімші де 200-күнге жазылған жеке хатты (self200) сол күнге дейін көрмейді.
+    if (req.auth?.role === 'admin') {
+      const adminSafe = capsules.map((c) =>
+        c.kind === 'self200' && c.unlockDate > today ? { ...c, title: '', text: '' } : c
+      );
+      return res.json({ capsules: adminSafe });
+    }
     const safe = capsules.map((c) => (c.unlockDate > today ? { ...c, title: '', text: '' } : c));
     return res.json({ capsules: safe });
   } catch (err) {
@@ -623,20 +640,46 @@ app.get('/api/capsules', async (req, res) => {
 
 // POST /api/capsules — create a new locked letter
 app.post('/api/capsules', async (req, res) => {
-  const { title, text, unlockDate } = req.body;
+  const { title, text, unlockDate, kind, ownerId, unlockDay, createdFor } = req.body;
   if (typeof title !== 'string' || !title.trim() || typeof text !== 'string' || !text.trim() ||
       typeof unlockDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(unlockDate)) {
     return res.status(400).json({ error: 'title, text and a valid unlockDate (YYYY-MM-DD) are required' });
   }
+  // kind — тек екі рұқсат етілген мән (немесе мүлде жоқ: жай капсула)
+  const hasKind = kind !== undefined && kind !== null && kind !== '';
+  if (hasKind && !(CAPSULE_KINDS as readonly string[]).includes(kind)) {
+    return res.status(400).json({ error: "kind must be 'admin100' or 'self200'" });
+  }
+  // 100-күн хатын тек әкімші салады
+  if (kind === 'admin100' && req.auth?.role !== 'admin') {
+    return res.status(403).json({ error: 'Only the admin can create the 100-day letter' });
+  }
   if (!(await ensureMongo(res))) return;
 
   try {
+    const owner =
+      typeof ownerId === 'string' && ownerId.trim()
+        ? ownerId.trim().slice(0, 120)
+        : hasKind
+          ? req.auth?.email || ''
+          : '';
+    // Әр иесіне бір self200 және бір ғана admin100 — қайта сақтаудан қорғаныс
+    if (kind === 'self200' && (await TimeCapsuleModel.exists({ kind: 'self200', ownerId: owner }))) {
+      return res.status(409).json({ error: 'A 200-day letter already exists' });
+    }
+    if (kind === 'admin100' && (await TimeCapsuleModel.exists({ kind: 'admin100' }))) {
+      return res.status(409).json({ error: 'A 100-day letter already exists' });
+    }
     const id = 'capsule_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     const created = await TimeCapsuleModel.create({
       id,
       title: title.trim().slice(0, 80),
       text: text.trim().slice(0, 1000),
       unlockDate,
+      ...(hasKind ? { kind } : {}),
+      ownerId: owner,
+      unlockDay: unlockDay === 100 || unlockDay === 200 ? unlockDay : kind === 'admin100' ? 100 : kind === 'self200' ? 200 : 0,
+      createdFor: isValidDateStr(createdFor) ? createdFor : '',
     });
     return res.json({ success: true, capsule: created });
   } catch (err) {

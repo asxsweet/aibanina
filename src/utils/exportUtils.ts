@@ -4,7 +4,7 @@ import { PARTNER_NAME } from '../data/constants';
 
 // Loads the handwriting font used on the exported poster. Safe to call
 // repeatedly — the browser dedupes identical <link> tags.
-function ensureFontLoaded(): void {
+export function ensureFontLoaded(): void {
   const id = 'poster-export-font';
   if (document.getElementById(id)) return;
   const link = document.createElement('link');
@@ -44,9 +44,9 @@ function buildPosterNode(message: DailyMessage): HTMLDivElement {
           <path d="M15 24 C 4 16, 2 6, 9 3 C 13 1, 15 5, 15 7 C 15 5, 17 1, 21 3 C 28 6, 26 16, 15 24 Z" fill="none" stroke="#D9497A" stroke-width="2"/>
         </svg>
 
-        <div style="font-family:'Caveat',cursive;font-weight:700;font-size:23px;color:#B4437A;margin-bottom:8px;">${escapeHtml(message.title)}</div>
+        <div style="font-family:'Caveat',cursive;font-weight:700;font-size:23px;color:#B4437A;margin-bottom:8px;">${escapeHtml(message.title ?? '')}</div>
 
-        <div style="font-family:'Caveat',cursive;font-size:20px;line-height:1.4;color:#3A3A3A;">«${escapeHtml(message.text)}»</div>
+        <div style="font-family:'Caveat',cursive;font-size:20px;line-height:1.4;color:#3A3A3A;">«${escapeHtml(message.text ?? '')}»</div>
 
         ${message.hint ? `<div style="font-family:'Caveat',cursive;font-size:19px;color:#D9497A;margin-top:16px;">${escapeHtml(message.hint)}</div>` : ''}
 
@@ -69,7 +69,7 @@ function escapeHtml(value: string): string {
 // Waits for the just-injected Google Font to actually be ready so
 // html2canvas doesn't rasterize the poster with the fallback font on the
 // very first export of a session.
-async function waitForFont(): Promise<void> {
+export async function waitForFont(): Promise<void> {
   try {
     await (document as unknown as { fonts: { load: (f: string) => Promise<unknown>; ready: Promise<unknown> } }).fonts.load('600 20px Caveat');
     await (document as unknown as { fonts: { ready: Promise<unknown> } }).fonts.ready;

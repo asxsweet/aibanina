@@ -44,17 +44,29 @@ export async function fetchCapsules(): Promise<TimeCapsule[]> {
   return (data.capsules || []) as TimeCapsule[];
 }
 
+// «Қос капсула» үшін қосымша өрістер (бәрі optional — ескі шақырулар бұзылмайды).
+export interface CapsuleExtra {
+  kind?: 'admin100' | 'self200';
+  ownerId?: string;
+  unlockDay?: number;
+  createdFor?: string;
+}
+
 export async function createCapsule(
   title: string,
   text: string,
-  unlockDate: string
+  unlockDate: string,
+  extra?: CapsuleExtra
 ): Promise<TimeCapsule> {
   const res = await fetch(`${API_BASE}/api/capsules`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title, text, unlockDate }),
+    body: JSON.stringify({ title, text, unlockDate, ...(extra || {}) }),
   });
-  if (!res.ok) throw new Error('Хатты сақтау мүмкін болмады.');
+  if (!res.ok) {
+    // status-ты сыртқа береміз: 409 = хат бұрыннан бар
+    throw Object.assign(new Error('Хатты сақтау мүмкін болмады.'), { status: res.status });
+  }
   const data = await res.json();
   return data.capsule as TimeCapsule;
 }

@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  CalendarDays, Sparkles, Trophy, Mail, ListChecks, Heart,
+  CalendarDays, Sparkles, Trophy, Mail, ListChecks, Heart, ScrollText,
 } from 'lucide-react';
 
 interface QuickActionsProps {
@@ -10,6 +10,7 @@ interface QuickActionsProps {
   onOpenCapsules: () => void;
   onOpenDreams: () => void;
   onOpenIdeas: () => void;
+  onOpenChronicle?: () => void;
 }
 
 // "Жылдам әрекеттер" — the 2×3 grid of little glass tiles that opens the
@@ -21,6 +22,7 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
   onOpenCapsules,
   onOpenDreams,
   onOpenIdeas,
+  onOpenChronicle,
 }) => {
   const items: { label: string; icon: React.ElementType; action: () => void }[] = [
     { label: 'Күнтізбе', icon: CalendarDays, action: onOpenCalendar },
@@ -29,6 +31,7 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
     { label: 'Хаттар', icon: Mail, action: onOpenCapsules },
     { label: 'Армандар', icon: ListChecks, action: onOpenDreams },
     //{ label: 'Жылы бұрыш', icon: Heart, action: onOpenIdeas },
+    ...(onOpenChronicle ? [{ label: 'Жылнама', icon: ScrollText, action: onOpenChronicle }] : []),
   ];
 
   return (
