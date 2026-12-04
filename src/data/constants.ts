@@ -754,6 +754,20 @@ export const DAILY_MESSAGES: DailyMessage[] = [
   text: '100 — жай ғана сан, ал саған деген сезімдерімді санауға сан жетпейді',
   hint: 'Жылдар,айлар,күндер өтседе менің саған деген сезімдерім шексіз',
 },
+{
+    id: 101,
+    dayNumber: 101,
+    question: '«Егер бір күні маған деген сезімің өше бастаса,сол туралы маған айтасың ба?»',
+    questionHint: 'Жауап бер...',
+    questionCategory: 'relationship',
+  },
+  {
+    id: 102,
+    dayNumber: 102,
+    question: '«»',
+    questionHint: 'Жауап бер...',
+    questionCategory: 'relationship',
+  },
 ];
 
 // ==========================================
