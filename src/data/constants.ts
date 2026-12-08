@@ -785,7 +785,21 @@ export const DAILY_MESSAGES: DailyMessage[] = [
   {
     id: 105,
     dayNumber: 105,
-    question: '«Мен 10 жылдан кейін сен жазған хатты ашатын болсам хатта не болады?»',
+    question: '«Мені қандай бір сөзбен сипаттайтын едің?»',
+    questionHint: 'Жауап бер...',
+    questionCategory: 'relationship',
+  },
+  {
+    id: 106,
+    dayNumber: 106,
+    question: '«Менімен сөйлескенде қандай вайб сезесің?»',
+    questionHint: 'Жауап бер...',
+    questionCategory: 'relationship',
+  },
+   {
+    id: 107,
+    dayNumber: 107,
+    question: '«Менімен сөйлескенде қандай вайб сезесің?»',
     questionHint: 'Жауап бер...',
     questionCategory: 'relationship',
   },
