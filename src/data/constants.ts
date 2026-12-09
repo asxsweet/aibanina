@@ -796,13 +796,64 @@ export const DAILY_MESSAGES: DailyMessage[] = [
     questionHint: 'Жауап бер...',
     questionCategory: 'relationship',
   },
-   {
-    id: 107,
-    dayNumber: 107,
-    question: '«Менімен сөйлескенде қандай вайб сезесің?»',
+     {
+  id: 107,
+  dayNumber: 107,
+  title: 'Дәл өзі',
+  text: 'Мыңның ішінен дараланып,жүректің төрінен өшпес орын алған жан.',
+  hint: 'Жүрегім тек сенкі',
+},
+ {
+  id: 108,
+  dayNumber: 108,
+  title: 'Сені ойлаған сайын',
+  text: 'Өзіммен өзім тұрып қуатын болыппын,кенеттен ұятсыз ойлар келіп жүрек соғысын жиелетіп жібереді',
+  hint: 'Бұл ойлардың келуі это норма нет?',
+},
+{
+    id: 109,
+    dayNumber: 109,
+    question: '«Сен үшін қәзір өмірде маңызды не нарсе?Қазіргі сәтте?»',
     questionHint: 'Жауап бер...',
     questionCategory: 'relationship',
   },
+  {
+    id: 110,
+    dayNumber: 110,
+    question: '«Сен не нарсені армандайсың,бірақ айтуға қорқасың?»',
+    questionHint: 'Жауап бер...',
+    questionCategory: 'relationship',
+  },
+   {
+    id: 111,
+    dayNumber: 111,
+    question: '«Сен менімен не байқап бөргің келеді бірақ айтуға ұяласың?»',
+    questionHint: 'Жауап бер...',
+    questionCategory: 'relationship',
+  },
+  {
+    id: 112,
+    dayNumber: 112,
+    question: '«Біздің қарым қатынаста не нәрсе ең бағалы?»',
+    questionHint: 'Жауап бер...',
+    questionCategory: 'relationship',
+  },
+  {
+    id: 113,
+    dayNumber: 113,
+    question: '«Сен арамызда тек қана симпатия ғана емес более серезно екенін қашан байқадың? »',
+    questionHint: 'Жауап бер...',
+    questionCategory: 'relationship',
+  },
+  {
+    id: 114,
+    dayNumber: 114,
+    question: '«Дәл қазір сен бақытты жүзіңді көру үшін не істей аламын? »',
+    questionHint: 'Жауап бер...',
+    questionCategory: 'relationship',
+  },
+ 
+ 
 ];
 
 // ==========================================
